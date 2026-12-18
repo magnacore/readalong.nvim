@@ -5,6 +5,18 @@ file's audio recording plays in mpv. The repo is published at
 https://github.com/magnacore/readalong.nvim and installed with vim-plug from
 `main`, so whatever is on `main` reaches users on their next `:PlugUpdate`.
 
+## Rules
+
+- Don't modify files outside this repo without the user's permission. That
+  includes their Neovim config (`~/.config/nvim`) and the installed copy of
+  the plugin (`~/.local/share/nvim/plugged/readalong.nvim`). Throwaway test
+  files in a temp directory are fine.
+- If you come across a usable skill, for example a procedure worth repeating,
+  save it in the repo as `.claude/skills/<skill-name>/SKILL.md` for later use.
+- Don't merge or commit to `develop` until the user has tested the feature
+  branch. When a feature is ready, tell the user how to try it and wait for
+  them to say it works.
+
 ## Layout
 
 - `plugin/readalong.lua`: the `:ReadAlong` command, highlight groups, and the
@@ -23,8 +35,11 @@ Use gitflow branch naming with plain git (the git-flow CLI isn't needed):
 
 - `main`: released code only. Every merge into it is tagged `vX.Y.Z` (semver).
 - `develop`: where finished work is integrated.
-- `feature/<short-name>`: new work and non-urgent fixes. Branch from `develop`
-  and merge back into `develop` with `--no-ff`.
+- `feature/<short-name>`: new work and non-urgent fixes. Branch from `develop`.
+  Once the user has tested it, merge back into `develop` with `--no-ff`. To
+  test, the user can check out the branch here and temporarily point vim-plug
+  at this folder (`Plug '~/Projects/AudioSync'`) after running
+  `scripts/setup.sh`.
 - `release/X.Y.0`: branch from `develop` when releasing. Merge into `main`
   (`--no-ff`), tag `vX.Y.0`, then merge into `develop`.
 - `hotfix/X.Y.Z`: urgent fixes to released code. Branch from `main`, merge into
