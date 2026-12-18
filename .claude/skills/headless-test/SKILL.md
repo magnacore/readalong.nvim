@@ -53,6 +53,19 @@ Never commit test files. Keep them in a temp dir.
   matching text, or slow the audio down (`-af atempo=0.8`) to change it alone.
 - **Playback outrunning alignment:** pass `'{ mpv_args = { "--speed=15" } }'`.
 
+## Skipping the aligner
+
+- **Reuse a timing file:** copy an existing `*.sync.json` into a temp folder
+  and pass `'{ sync_dir = [[/that/folder]] }'`. If the text and audio still
+  match its fingerprints, playback starts at once without aligning.
+- **Test `timings.load()` alone:** no audio needed. Write a timing file with
+  `{"version":1,"duration":1,"text_sha256":"<sha256sum of the text>",
+  "sentences":[],"words":[]}`, then in `nvim --clean --headless --cmd "set
+  rtp^=$PWD"`, `:edit` the text and check
+  `require("readalong.timings").load(0, path).stale`. Good for line endings,
+  a final newline (`'eol'`) or a BOM. Run the same check against
+  `git archive main lua` to see that it catches the old bug.
+
 ## Useful things to check in a CHECK_LUA
 
 - What is lit: extmarks in the `readalong_hl` namespace (`hl_group` is

@@ -41,7 +41,7 @@ Use gitflow branch naming with plain git (the git-flow CLI isn't needed):
 - `feature/<short-name>`: new work and non-urgent fixes. Branch from `develop`.
   Once the user has tested it, merge back into `develop` with `--no-ff`. To
   test, the user can check out the branch here and temporarily point vim-plug
-  at this folder (`Plug '~/Projects/AudioSync'`) after running
+  at this folder (`Plug '~/Projects/ReadalongNvim'`) after running
   `scripts/setup.sh`.
 - `release/X.Y.0`: branch from `develop` when releasing. On it, add the
   release to `CHANGELOG.md` and check the README and `doc/readalong.txt` match

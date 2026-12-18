@@ -211,7 +211,8 @@ exclusive. >json
 <
 `text_sha256` is the sha256 of the text file's bytes. `audio_fingerprint` is
 the sha256 of the audio file's bytes in base64. Both are optional in files
-written by other tools.
+written by other tools; without `text_sha256` the plugin can't warn when the
+text no longer matches.
 
 ==============================================================================
 10. ALIGNING FROM THE SHELL                              *readalong-aligner*
@@ -239,6 +240,7 @@ Finds the audio beside the text and writes `notes.sync.json`. Options:
   seconds, and rougher on spelled-out paths and code.
 - One playback session at a time.
 - Timings are for the saved file. Unsaved edits made during playback can
-  shift the highlight; save, and the next play re-aligns the file.
+  shift the highlight; the plugin warns when the text no longer matches.
+  Save, and the next play re-aligns the file.
 
  vim:tw=78:ts=8:ft=help:norl:

@@ -16,12 +16,14 @@ local function read(path)
   return s
 end
 
---- The text as it would be written to disk, for comparing with the hash.
+--- The text as it was read from disk, for comparing with the hash. Only 'eol'
+--- says whether the file ends in a newline: 'fixeol' (on by default) adds one
+--- on the next write, but the file on disk doesn't have it yet.
 local function buffer_bytes(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local nl = vim.bo[buf].fileformat == "dos" and "\r\n" or "\n"
   local s = table.concat(lines, nl)
-  if vim.bo[buf].eol or vim.bo[buf].fixeol then s = s .. nl end
+  if vim.bo[buf].eol then s = s .. nl end
   if vim.bo[buf].bomb then s = "\239\187\191" .. s end
   return s
 end
@@ -50,7 +52,8 @@ function M.file_fingerprint(path)
 end
 
 --- Load `path` and anchor it to `buf`. Returns a timings object, or nil, err.
---- `stale` is true when the text no longer matches what was aligned.
+--- `stale` is true when the text no longer matches what was aligned. Without
+--- a "text_sha256" (it's optional for other tools' files) there's no telling.
 function M.load(buf, path)
   local raw = read(path)
   if not raw then return nil, "no timing file: " .. path end
@@ -62,8 +65,10 @@ function M.load(buf, path)
   local t = M.new(buf, data.duration)
   t.path = path
   t.data = data
-  local ok, sum = pcall(vim.fn.sha256, buffer_bytes(buf))
-  t.stale = not ok or data.text_sha256 ~= sum
+  if data.text_sha256 then
+    local ok, sum = pcall(vim.fn.sha256, buffer_bytes(buf))
+    t.stale = not ok or data.text_sha256 ~= sum
+  end
   t.complete = true
   M.append(buf, t, "sentences", data.sentences or {})
   M.append(buf, t, "words", data.words or {})
