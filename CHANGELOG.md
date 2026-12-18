@@ -3,6 +3,13 @@
 All notable changes to readalong.nvim. Versions follow
 [semantic versioning](https://semver.org).
 
+## 0.2.1 (2026-12-18)
+
+### Fixed
+
+- "Text changed since alignment" was shown for files that don't end in a
+  newline, even though they hadn't changed.
+
 ## 0.2.0 (2026-12-18)
 
 ### Added

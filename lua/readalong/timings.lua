@@ -16,12 +16,14 @@ local function read(path)
   return s
 end
 
---- The text as it would be written to disk, for comparing with the hash.
+--- The text as it was read from disk, for comparing with the hash. Only 'eol'
+--- says whether the file ends in a newline: 'fixeol' (on by default) adds one
+--- on the next write, but the file on disk doesn't have it yet.
 local function buffer_bytes(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local nl = vim.bo[buf].fileformat == "dos" and "\r\n" or "\n"
   local s = table.concat(lines, nl)
-  if vim.bo[buf].eol or vim.bo[buf].fixeol then s = s .. nl end
+  if vim.bo[buf].eol then s = s .. nl end
   if vim.bo[buf].bomb then s = "\239\187\191" .. s end
   return s
 end
