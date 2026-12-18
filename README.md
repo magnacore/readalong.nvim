@@ -157,7 +157,10 @@ nil, for use in a statusline.
 The plugin reads `notes.sync.json` beside the text if there is one (written by
 another tool, or by running `bin/readalong-align` yourself), and otherwise the
 one it generated in `sync_dir`, named `notes-<hash of the full path>.sync.json`
-so files with the same name in different folders don't collide.
+so files with the same name in different folders don't collide. A generated
+file records fingerprints of the text and the audio; if either has been
+replaced since (same names, new content), it is discarded and the file is
+aligned again.
 
 Version 1. Times are in seconds. Ranges are
 `[start_line, start_col, end_line, end_col]`: 0-based, byte columns, end
@@ -169,12 +172,17 @@ exclusive.
   "text_file": "notes.md",
   "audio_file": "notes.mka",
   "text_sha256": "…",
+  "audio_fingerprint": "…",
   "duration": 88.442,
   "match_ratio": 0.937,
   "sentences": [{ "start": 0.0, "end": 3.22, "range": [0, 0, 0, 34] }],
   "words":     [{ "start": 0.0, "end": 0.4,  "range": [0, 0, 0, 4] }]
 }
 ```
+
+`text_sha256` is the sha256 of the text file's bytes; `audio_fingerprint` is
+the sha256 of the audio file's bytes in base64 (Neovim's `sha256()` can't hash
+binary data). Both are optional for files written by other tools.
 
 Any tool that writes this format works with the plugin, for example a TTS
 program that records Google Cloud's SSML `<mark>` timepoints.
