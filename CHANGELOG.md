@@ -3,6 +3,13 @@
 All notable changes to readalong.nvim. Versions follow
 [semantic versioning](https://semver.org).
 
+## 0.2.2 (2026-12-18)
+
+### Changed
+
+- The README shows a screenshot of the plugin highlighting along with the
+  audio.
+
 ## 0.2.1 (2026-12-18)
 
 ### Fixed
