@@ -52,7 +52,8 @@ function M.file_fingerprint(path)
 end
 
 --- Load `path` and anchor it to `buf`. Returns a timings object, or nil, err.
---- `stale` is true when the text no longer matches what was aligned.
+--- `stale` is true when the text no longer matches what was aligned. Without
+--- a "text_sha256" (it's optional for other tools' files) there's no telling.
 function M.load(buf, path)
   local raw = read(path)
   if not raw then return nil, "no timing file: " .. path end
@@ -64,8 +65,10 @@ function M.load(buf, path)
   local t = M.new(buf, data.duration)
   t.path = path
   t.data = data
-  local ok, sum = pcall(vim.fn.sha256, buffer_bytes(buf))
-  t.stale = not ok or data.text_sha256 ~= sum
+  if data.text_sha256 then
+    local ok, sum = pcall(vim.fn.sha256, buffer_bytes(buf))
+    t.stale = not ok or data.text_sha256 ~= sum
+  end
   t.complete = true
   M.append(buf, t, "sentences", data.sentences or {})
   M.append(buf, t, "words", data.words or {})

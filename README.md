@@ -191,7 +191,8 @@ exclusive.
 
 `text_sha256` is the sha256 of the text file's bytes; `audio_fingerprint` is
 the sha256 of the audio file's bytes in base64 (Neovim's `sha256()` can't hash
-binary data). Both are optional for files written by other tools.
+binary data). Both are optional for files written by other tools; without
+`text_sha256` the plugin can't warn when the text no longer matches.
 
 Any tool that writes this format works with the plugin, for example a TTS
 program that records Google Cloud's SSML `<mark>` timepoints.
