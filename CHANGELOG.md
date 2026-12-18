@@ -3,6 +3,21 @@
 All notable changes to readalong.nvim. Versions follow
 [semantic versioning](https://semver.org).
 
+## 0.2.1 (2026-12-18)
+
+### Fixed
+
+- "Text changed since alignment" was shown for files that don't end in a
+  newline, even though they hadn't changed.
+- The same warning was shown for every timing file without a `text_sha256`,
+  which the format allows (for example from a TTS tool). Such files are now
+  used without the check.
+
+### Changed
+
+- The help now mentions the warning, like the README, and both say it needs
+  `text_sha256` in the timing file.
+
 ## 0.2.0 (2026-12-18)
 
 ### Added
