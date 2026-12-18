@@ -28,6 +28,9 @@ https://github.com/magnacore/readalong.nvim and installed with vim-plug from
   transcription matched against the text, with `--stream` JSON-lines output.
 - `scripts/setup.sh`: creates `.venv/` and downloads the model into `.cache/`
   inside the plugin folder. It's the vim-plug `do` hook.
+- `doc/readalong.txt`: `:help readalong`. `README.md`: the same ground for
+  GitHub readers. `CHANGELOG.md`: one section per release.
+- `.claude/skills/headless-test/`: the testing skill (see Testing).
 
 ## Git workflow: gitflow
 
@@ -40,10 +43,13 @@ Use gitflow branch naming with plain git (the git-flow CLI isn't needed):
   test, the user can check out the branch here and temporarily point vim-plug
   at this folder (`Plug '~/Projects/AudioSync'`) after running
   `scripts/setup.sh`.
-- `release/X.Y.0`: branch from `develop` when releasing. Merge into `main`
-  (`--no-ff`), tag `vX.Y.0`, then merge into `develop`.
-- `hotfix/X.Y.Z`: urgent fixes to released code. Branch from `main`, merge into
-  `main` (`--no-ff`), tag `vX.Y.Z`, then merge into `develop`.
+- `release/X.Y.0`: branch from `develop` when releasing. On it, add the
+  release to `CHANGELOG.md` and check the README and `doc/readalong.txt` match
+  the code. Then merge into `main` (`--no-ff`), tag `vX.Y.0`, and merge into
+  `develop`.
+- `hotfix/X.Y.Z`: urgent fixes to released code. Branch from `main`, add a
+  `CHANGELOG.md` entry, merge into `main` (`--no-ff`), tag `vX.Y.Z`, then
+  merge into `develop`.
 - Never commit directly to `main` or `develop`. Delete merged branches.
 - Push `main`, `develop` and tags. Ask before pushing anything else.
 
@@ -51,12 +57,16 @@ Use gitflow branch naming with plain git (the git-flow CLI isn't needed):
 
 Don't commit anything that can be regenerated or that belongs to the user:
 `.venv/`, `.cache/` (models), `*.sync.json` timing files, audio, or sample
-text. `.gitignore` covers the first two. To run the aligner from this folder,
+text. `.gitignore` covers the venv, models, timing files and generated
+`doc/tags`. To run the aligner from this folder,
 run `scripts/setup.sh` first (≈510 MB, gitignored).
 
 ## Testing
 
-There are no automated tests. Check changes in headless Neovim:
+There are no automated tests. Use the `headless-test` skill
+(`.claude/skills/headless-test/`): `run-headless.sh TEXT_FILE CHECK_LUA` runs
+this checkout in headless Neovim, isolated and with mpv muted. What it does,
+for doing it by hand:
 
 - Isolate it: `nvim -u <test init> -i NONE --headless` with `XDG_CONFIG_HOME`,
   `XDG_STATE_HOME` and `XDG_DATA_HOME` pointed at a temp dir, and the repo
@@ -72,7 +82,10 @@ There are no automated tests. Check changes in headless Neovim:
 
 - Messages: one short line per action, prefixed `ReadAlong:`. Several at once,
   or one wider than the screen, cause Neovim's "Press ENTER" prompt.
-- Timing file format is version 1, documented in the README. Files from other
+- Keep the README and `doc/readalong.txt` in step when commands, options or
+  behaviour change. Check the help with `:helptags` on a temp copy of `doc/`
+  (running it in the repo leaves a `doc/tags` file).
+- Timing file format is version 1, documented in the README and the help. Files from other
   tools (for example TTS timepoints) must keep working, so new fields are
   optional.
 - Neovim's `sha256()` refuses binary data, which is why the audio is

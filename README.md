@@ -34,7 +34,9 @@ pausing and speed changes, and the view scrolls along in long files.
 - [mpv](https://mpv.io) and ffmpeg
 - Python 3.9+
 
-Linux and macOS. Alignment runs on the CPU.
+Tested on Linux. macOS should work but hasn't been tried; Windows isn't
+supported (mpv is controlled over a Unix socket, and the setup is a shell
+script). Alignment runs on the CPU; no GPU is needed.
 
 ## Install
 
@@ -64,7 +66,8 @@ require("readalong").setup({
 })
 ```
 
-Check the install with `:checkhealth readalong`.
+Check the install with `:checkhealth readalong`. Full documentation is in
+`:help readalong`.
 
 Suggested key mappings:
 
@@ -73,6 +76,11 @@ vim.keymap.set("n", "<Leader>a<Space>", "<Cmd>ReadAlong pause<CR>", { desc = "Re
 vim.keymap.set("n", "<Leader>as", "<Cmd>ReadAlong stop<CR>", { desc = "ReadAlong stop" })
 vim.keymap.set("n", "<Leader>ah", "<Cmd>ReadAlong here<CR>", { desc = "ReadAlong play from cursor" })
 ```
+
+**Updating:** `:PlugUpdate` (or `:Lazy update`) pulls the new version and runs
+`setup.sh` again, which updates faster-whisper. **Uninstalling:** remove the
+plugin as usual; its environment and model live in the plugin folder and go
+with it, and timing files are in the temp folder.
 
 ## Use
 
@@ -143,6 +151,7 @@ require("readalong").setup({
   sync_dir = vim.uv.os_tmpdir() .. "/readalong-" .. vim.uv.getuid(), -- where timings are kept
   audio_exts = { "mka", "ogg", "opus", "mp3", "m4a", "wav", "flac", "webm" },
   align_args = {},          -- e.g. { "--model", "small.en" }
+  aligner = "<plugin dir>/bin/readalong-align", -- the alignment command
 })
 ```
 
@@ -192,8 +201,23 @@ program that records Google Cloud's SSML `<mark>` timepoints.
 - Word timing comes from speech recognition: within about 0.1–0.2 s, and
   rougher on spelled-out paths and code.
 - One playback session at a time.
-- Large edits after alignment shift the text away from the timings. The plugin
-  warns when the text no longer matches; `:ReadAlong align` fixes it.
+- Timings are for the saved file. If you change and save it, the next play
+  re-aligns it automatically (or run `:ReadAlong align`). Unsaved edits made
+  during playback can shift the highlight; the plugin warns when the text no
+  longer matches.
+
+## Development
+
+Changes follow gitflow: work happens on `feature/*` branches off `develop`,
+releases are merged into `main` and tagged `vX.Y.Z`, and urgent fixes use
+`hotfix/*` branches off `main`. See [CHANGELOG.md](CHANGELOG.md) for what
+changed in each release.
+
+There are no automated tests. `.claude/skills/headless-test/run-headless.sh`
+runs the plugin from a checkout in headless Neovim with its own config dirs,
+temp timing files and muted mpv, so changes can be checked without touching
+your setup or playing audio. [CLAUDE.md](CLAUDE.md) has notes for working on
+the code.
 
 ## License
 
