@@ -31,6 +31,8 @@ https://github.com/magnacore/readalong.nvim and installed with vim-plug from
 - `doc/readalong.txt`: `:help readalong`. `README.md`: the same ground for
   GitHub readers. `CHANGELOG.md`: one section per release.
 - `.claude/skills/headless-test/`: the testing skill (see Testing).
+- `assets/`: images for the README. vim-plug clones them for every user,
+  so keep them small (the screenshot is WebP).
 
 ## Git workflow: gitflow
 
