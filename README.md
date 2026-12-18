@@ -9,6 +9,8 @@ sits next to `notes.mka`, but it works with any recording of the text.
 Open the file and playback starts by itself. Highlighting follows seeking,
 pausing and speed changes, and the view scrolls along in long files.
 
+![A news article in Neovim, with the sentence being read shaded and the word being spoken highlighted in yellow](assets/screenshot.webp)
+
 ## How it works
 
 1. **Alignment.** `bin/readalong-align` transcribes the audio with
