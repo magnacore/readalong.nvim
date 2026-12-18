@@ -1,0 +1,192 @@
+# readalong.nvim
+
+Read along with audio in Neovim: while the recording of a file plays, the
+sentence (or word) being spoken is highlighted.
+
+It was made for text read aloud by a text-to-speech program, where `notes.md`
+sits next to `notes.mka`, but it works with any recording of the text.
+
+Open the file and playback starts by itself. Highlighting follows seeking,
+pausing and speed changes, and the view scrolls along in long files.
+
+## How it works
+
+1. **Alignment.** `bin/readalong-align` transcribes the audio with
+   [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (word
+   timestamps, CPU, about 20× faster than real time) and matches the transcript
+   against the file's words. The text decides *what* gets highlighted; the
+   recogniser only decides *when*, so misheard words (paths, code, numbers)
+   still highlight the right text. Sentence starts are also snapped to the
+   pauses in the audio.
+2. **Streaming.** The aligner hands over timings as it works through the file,
+   so the first time a file plays, highlighting joins about three seconds in
+   and then stays ahead of playback. The finished timings are kept in the temp
+   folder (`$TMPDIR/readalong-<uid>/`; tmpfs on most systems, so there is
+   nothing to clean up). After a reboot a file is simply aligned again.
+3. **Playback.** mpv plays the audio with an IPC socket; the plugin asks it for
+   the position 20 times a second and highlights the matching text. Ranges are
+   pinned to the buffer with extmarks, so small edits don't throw the highlight
+   off.
+
+## Requirements
+
+- Neovim 0.10+
+- [mpv](https://mpv.io) and ffmpeg
+- Python 3.9+
+
+Linux and macOS. Alignment runs on the CPU.
+
+## Install
+
+The `scripts/setup.sh` step creates a Python environment inside the plugin
+folder (~360 MB) and downloads the speech model (~150 MB). Nothing is installed
+outside the plugin folder.
+
+**vim-plug**
+
+```vim
+Plug 'magnacore/readalong.nvim', { 'do': './scripts/setup.sh' }
+```
+
+**lazy.nvim**
+
+```lua
+{ "magnacore/readalong.nvim", build = "./scripts/setup.sh", opts = {} }
+```
+
+With vim-plug, or to change options, call `setup()` after the plugin is
+loaded:
+
+```lua
+require("readalong").setup({
+  -- mode = "both",                 -- "sentence" (default), "word" or "both"
+  -- mpv_args = { "--speed=1.5" },  -- start every playback at 1.5x
+})
+```
+
+Check the install with `:checkhealth readalong`.
+
+Suggested key mappings:
+
+```lua
+vim.keymap.set("n", "<Leader>a<Space>", "<Cmd>ReadAlong pause<CR>", { desc = "ReadAlong pause/resume" })
+vim.keymap.set("n", "<Leader>as", "<Cmd>ReadAlong stop<CR>", { desc = "ReadAlong stop" })
+vim.keymap.set("n", "<Leader>ah", "<Cmd>ReadAlong here<CR>", { desc = "ReadAlong play from cursor" })
+```
+
+## Use
+
+Open `notes.md`. If `notes.mka` (or `notes.ogg`, `.opus`, `.mp3`, `.m4a`,
+`.wav`, `.flac`, `.webm`) is beside it, playback starts straight away. Opening
+a file again later, or opening another file in a split while one is playing,
+doesn't restart or interrupt anything. Turn this off with `autoplay = false`,
+or for the session with `:ReadAlong autoplay`.
+
+| Command | What it does |
+|---|---|
+| `:ReadAlong play [file]` | Play the audio next to this file (or `file`); resumes if paused |
+| `:ReadAlong pause` | Toggle pause |
+| `:ReadAlong here` | Play from the sentence under the cursor (also restarts after stop) |
+| `:ReadAlong seek +5` / `-5` / `90` | Seek relative or to an absolute second |
+| `:ReadAlong speed 1.5` / `+0.1` | Set or change playback speed |
+| `:ReadAlong stop` | Stop playback and clear the highlight |
+| `:ReadAlong mode sentence\|word\|both` | Choose what is highlighted |
+| `:ReadAlong autoplay` | Toggle playing automatically when a file is opened |
+| `:ReadAlong follow` | Toggle moving the cursor when the highlight leaves the window |
+| `:ReadAlong align` | Align this file again (after editing it) |
+| `:ReadAlong attach [socket]` | Follow an mpv you started yourself (see below) |
+| `:ReadAlong status` | Show position and progress |
+
+mpv runs without a window or terminal; control it with the commands above.
+Quitting Neovim stops it. The view only follows the highlight in Normal mode,
+so it never moves the cursor while you type.
+
+### Playing in your own mpv instead
+
+```sh
+mpv --input-ipc-server=/tmp/mpvsocket notes.mka
+```
+
+then `:ReadAlong attach` in Neovim (the socket path is the `socket` option).
+mpv's own keys then work as usual.
+
+### Aligning from the shell
+
+```sh
+<plugin dir>/bin/readalong-align notes.md       # finds notes.mka, writes notes.sync.json
+<plugin dir>/bin/readalong-align notes.md --audio other.ogg --model small.en
+```
+
+- `--beam-size 5`: a slightly more thorough search, twice as slow. The default,
+  1, was within 0.3 s of it on 62 of 65 sentence starts in testing.
+- `--model small.en`: more accurate on technical vocabulary, about three times
+  slower. (`tiny.en` is faster but lost whole stretches of a 7-minute test
+  recording, so it isn't recommended.)
+- `--stream`: also print timings as JSON lines while working (what the plugin
+  uses).
+
+Pass these from the plugin with `align_args`, e.g.
+`align_args = { "--model", "small.en" }`.
+
+## Options
+
+```lua
+require("readalong").setup({
+  autoplay = true,          -- play when a file with same-named audio beside it is opened
+  mode = "sentence",        -- "sentence" | "word" | "both"
+  offset = 0.0,             -- seconds; positive highlights earlier
+  poll_ms = 50,             -- how often to ask mpv for the position
+  follow = true,            -- move the cursor when the highlight leaves the window
+  mpv_cmd = "mpv",
+  mpv_args = {},            -- e.g. { "--speed=1.5" }
+  socket = "/tmp/mpvsocket",-- default for :ReadAlong attach
+  sync_dir = vim.uv.os_tmpdir() .. "/readalong-" .. vim.uv.getuid(), -- where timings are kept
+  audio_exts = { "mka", "ogg", "opus", "mp3", "m4a", "wav", "flac", "webm" },
+  align_args = {},          -- e.g. { "--model", "small.en" }
+})
+```
+
+The highlight groups are `ReadAlongSentence` (linked to `Visual`) and
+`ReadAlongWord` (linked to `IncSearch`); override them with `:highlight`.
+
+`require("readalong").position()` returns the playback position in seconds, or
+nil, for use in a statusline.
+
+## Timing file format
+
+The plugin reads `notes.sync.json` beside the text if there is one (written by
+another tool, or by running `bin/readalong-align` yourself), and otherwise the
+one it generated in `sync_dir`, named `notes-<hash of the full path>.sync.json`
+so files with the same name in different folders don't collide.
+
+Version 1. Times are in seconds. Ranges are
+`[start_line, start_col, end_line, end_col]`: 0-based, byte columns, end
+exclusive.
+
+```json
+{
+  "version": 1,
+  "text_file": "notes.md",
+  "audio_file": "notes.mka",
+  "text_sha256": "…",
+  "duration": 88.442,
+  "match_ratio": 0.937,
+  "sentences": [{ "start": 0.0, "end": 3.22, "range": [0, 0, 0, 34] }],
+  "words":     [{ "start": 0.0, "end": 0.4,  "range": [0, 0, 0, 4] }]
+}
+```
+
+Any tool that writes this format works with the plugin, for example a TTS
+program that records Google Cloud's SSML `<mark>` timepoints.
+
+## Limits
+
+- Word timing comes from speech recognition: within about 0.1–0.2 s, and
+  rougher on spelled-out paths and code.
+- One playback session at a time.
+- Large edits after alignment shift the text away from the timings. The plugin
+  warns when the text no longer matches; `:ReadAlong align` fixes it.
+
+## License
+
+Apache-2.0, like Neovim. See [LICENSE](LICENSE).

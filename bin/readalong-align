@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run the aligner with the repo-local Python environment. Models are kept in
+# the repo too (.cache/), so nothing is written outside it.
+set -euo pipefail
+root="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+py="$root/.venv/bin/python"
+if [[ ! -x $py ]]; then
+  echo "readalong-align: not set up yet; run $root/scripts/setup.sh" >&2
+  exit 1
+fi
+export HF_HOME="$root/.cache/huggingface"
+export HF_HUB_DISABLE_TELEMETRY=1
+exec "$py" -I "$root/aligner/align.py" "$@"
