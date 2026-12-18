@@ -1,3 +1,6 @@
 .venv/
 .cache/
 __pycache__/
+*.sync.json
+*.sync.json.part
+doc/tags
