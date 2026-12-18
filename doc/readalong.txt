@@ -1,0 +1,244 @@
+*readalong.txt*  Read along with audio: highlight what is being spoken
+
+Apache-2.0 License. https://github.com/magnacore/readalong.nvim
+
+==============================================================================
+CONTENTS                                                  *readalong-contents*
+
+  1. Introduction ............................... |readalong-introduction|
+  2. Requirements ............................... |readalong-requirements|
+  3. Setup ...................................... |readalong-setup|
+  4. Usage ...................................... |readalong-usage|
+  5. Commands ................................... |readalong-commands|
+  6. Options .................................... |readalong-options|
+  7. Highlights ................................. |readalong-highlights|
+  8. Lua API .................................... |readalong-api|
+  9. Timing files ............................... |readalong-timing-files|
+ 10. Aligning from the shell .................... |readalong-aligner|
+ 11. Limits ..................................... |readalong-limits|
+
+==============================================================================
+1. INTRODUCTION                           *readalong* *readalong-introduction*
+
+While the audio recording of a file plays in mpv, readalong highlights the
+sentence (or word) being spoken. It was made for text read aloud by a
+text-to-speech program, with `notes.md` next to `notes.mka`, but it works with
+any recording of the text.
+
+Timings come from alignment: the audio is transcribed with faster-whisper and
+the transcript is matched against the file's words. The text decides what is
+highlighted and the recogniser only decides when, so misheard words (paths,
+code, numbers) still highlight the right text. The first time a file plays,
+timings stream in while it plays: highlighting starts about three seconds in
+and stays ahead of playback.
+
+==============================================================================
+2. REQUIREMENTS                                     *readalong-requirements*
+
+- Neovim 0.10 or newer
+- mpv and ffmpeg
+- Python 3.9 or newer, for the aligner
+
+Tested on Linux. Windows isn't supported.
+
+==============================================================================
+3. SETUP                                                   *readalong-setup*
+
+Install with a plugin manager and run `scripts/setup.sh` after installing and
+updating. It creates a Python environment in the plugin folder (~360 MB) and
+downloads the speech model (~150 MB). Nothing is installed outside the
+plugin folder.
+
+vim-plug: >vim
+    Plug 'magnacore/readalong.nvim', { 'do': './scripts/setup.sh' }
+<
+lazy.nvim: >lua
+    { "magnacore/readalong.nvim", build = "./scripts/setup.sh", opts = {} }
+<
+Options are passed to `setup()`, see |readalong-options|: >lua
+    require("readalong").setup({ mode = "both" })
+<
+Check the install with `:checkhealth readalong`.
+
+==============================================================================
+4. USAGE                                                   *readalong-usage*
+
+Open a file. If an audio file with the same name is beside it (`.mka`, `.ogg`,
+`.opus`, `.mp3`, `.m4a`, `.wav`, `.flac` or `.webm`), playback starts straight
+away. This happens once per file, when it is opened. Opening another file in
+a split while one is playing doesn't interrupt it.
+
+mpv runs without a window or terminal; control it with |:ReadAlong|.
+Quitting Neovim stops it.
+
+When the highlight leaves the window, the cursor moves to it and the view
+re-centres. This only happens in Normal mode, so the cursor never moves while
+you type. Turn it off with `:ReadAlong follow` or the `follow` option.
+
+Suggested mappings: >lua
+    vim.keymap.set("n", "<Leader>a<Space>", "<Cmd>ReadAlong pause<CR>")
+    vim.keymap.set("n", "<Leader>as", "<Cmd>ReadAlong stop<CR>")
+    vim.keymap.set("n", "<Leader>ah", "<Cmd>ReadAlong here<CR>")
+<
+==============================================================================
+5. COMMANDS                                             *readalong-commands*
+
+                                                                *:ReadAlong*
+:ReadAlong {subcommand} [args]
+    With no subcommand, the same as `:ReadAlong play`.
+
+:ReadAlong play [{file}]                                  *:ReadAlong-play*
+    Play the audio beside the current file, or {file}. Resumes if paused.
+
+:ReadAlong pause                                         *:ReadAlong-pause*
+    Toggle pause.
+
+:ReadAlong here                                           *:ReadAlong-here*
+    Play from the sentence under the cursor (the word, in word mode). Also
+    starts playback again after `:ReadAlong stop`.
+
+:ReadAlong seek {secs}                                    *:ReadAlong-seek*
+    Seek by {secs} when it starts with + or -, otherwise to second {secs}.
+
+:ReadAlong speed [{x}]                                   *:ReadAlong-speed*
+    Set the playback speed, or change it when {x} starts with + or -. Shows
+    the speed when given no argument.
+
+:ReadAlong stop                                           *:ReadAlong-stop*
+    Stop playback and clear the highlight.
+
+:ReadAlong mode {mode}                                    *:ReadAlong-mode*
+    Highlight "sentence", "word" or "both".
+
+:ReadAlong autoplay                                   *:ReadAlong-autoplay*
+    Toggle starting playback when a file is opened, for this session.
+
+:ReadAlong follow                                       *:ReadAlong-follow*
+    Toggle moving the cursor along with the highlight.
+
+:ReadAlong align                                         *:ReadAlong-align*
+    Align the current file again. The file must be saved.
+
+:ReadAlong attach [{socket}]                            *:ReadAlong-attach*
+    Follow an mpv started outside Neovim with
+    `mpv --input-ipc-server={socket} notes.mka`. Defaults to the `socket`
+    option. mpv's own keys work as usual.
+
+:ReadAlong reload                                       *:ReadAlong-reload*
+    Load the current file's timings again.
+
+:ReadAlong status                                       *:ReadAlong-status*
+    Show the playback position and which sentence is playing.
+
+==============================================================================
+6. OPTIONS                                               *readalong-options*
+
+Defaults: >lua
+    require("readalong").setup({
+      autoplay = true,
+      mode = "sentence",
+      offset = 0.0,
+      poll_ms = 50,
+      follow = true,
+      mpv_cmd = "mpv",
+      mpv_args = {},
+      socket = "/tmp/mpvsocket",
+      sync_dir = vim.uv.os_tmpdir() .. "/readalong-" .. vim.uv.getuid(),
+      audio_exts = { "mka", "ogg", "opus", "mp3", "m4a", "wav", "flac",
+                     "webm" },
+      align_args = {},
+      aligner = "<plugin dir>/bin/readalong-align",
+    })
+<
+autoplay        Start playback when a file with same-named audio beside it
+                is opened.
+mode            What to highlight: "sentence", "word" or "both".
+offset          Seconds added to the playback position before looking up
+                the text; positive values highlight earlier.
+poll_ms         How often to ask mpv for the position, in milliseconds.
+follow          Move the cursor when the highlight leaves the window.
+mpv_cmd         The mpv executable.
+mpv_args        Extra mpv arguments, e.g. `{ "--speed=1.5" }`.
+socket          Default socket for |:ReadAlong-attach|.
+sync_dir        Where generated timing files are kept. The temp folder is
+                tmpfs on most systems, so they are cleared at reboot.
+audio_exts      Audio extensions looked for beside a file, in order.
+align_args      Extra aligner arguments, see |readalong-aligner|.
+aligner         The alignment command.
+
+==============================================================================
+7. HIGHLIGHTS                                         *readalong-highlights*
+
+ReadAlongSentence       The sentence being spoken. Links to |hl-Visual|.
+ReadAlongWord           The word being spoken. Links to |hl-IncSearch|.
+
+==============================================================================
+8. LUA API                                                   *readalong-api*
+
+require("readalong").setup({opts})                        *readalong.setup()*
+    Set options, see |readalong-options|.
+
+require("readalong").position()                        *readalong.position()*
+    The playback position in seconds, or nil when nothing is playing. Handy
+    in a statusline.
+
+The commands are also available as functions: `play()`, `pause()`, `stop()`,
+`here()`, `seek(secs)`, `speed(x)`, `align()` and `attach(socket)`.
+
+==============================================================================
+9. TIMING FILES                                     *readalong-timing-files*
+
+The plugin reads `notes.sync.json` beside the text if there is one (written by
+another tool, or by the aligner run from the shell). Otherwise it uses the
+file it generated in `sync_dir`, named after the text file and a hash of its
+full path.
+
+A generated file records fingerprints of the text and the audio. If either
+has been replaced since (same names, new content), the file is discarded and
+the text is aligned again.
+
+Format, version 1. Times are in seconds. A range is
+`[start_line, start_col, end_line, end_col]`: 0-based, byte columns, end
+exclusive. >json
+    {
+      "version": 1,
+      "text_sha256": "…",
+      "audio_fingerprint": "…",
+      "duration": 88.442,
+      "sentences": [{ "start": 0.0, "end": 3.22, "range": [0, 0, 0, 34] }],
+      "words": [{ "start": 0.0, "end": 0.4, "range": [0, 0, 0, 4] }]
+    }
+<
+`text_sha256` is the sha256 of the text file's bytes. `audio_fingerprint` is
+the sha256 of the audio file's bytes in base64. Both are optional in files
+written by other tools.
+
+==============================================================================
+10. ALIGNING FROM THE SHELL                              *readalong-aligner*
+
+>sh
+    <plugin dir>/bin/readalong-align notes.md
+<
+Finds the audio beside the text and writes `notes.sync.json`. Options:
+
+--audio {file}      The recording, if it isn't beside the text.
+--output {file}     Where to write the timings.
+--model {name}      faster-whisper model. Default "base.en". "small.en" is
+                    more accurate on technical words and about three times
+                    slower. "tiny.en" isn't recommended: it lost stretches of
+                    long recordings in testing.
+--beam-size {n}     Search width. Default 1; 5 is slightly more accurate and
+                    twice as slow.
+--language {code}   Spoken language, or "auto". Default "en".
+--stream            Also print timings as JSON lines while working.
+
+==============================================================================
+11. LIMITS                                                 *readalong-limits*
+
+- Word timing comes from speech recognition: within about 0.1 to 0.2
+  seconds, and rougher on spelled-out paths and code.
+- One playback session at a time.
+- Timings are for the saved file. Unsaved edits made during playback can
+  shift the highlight; save, and the next play re-aligns the file.
+
+ vim:tw=78:ts=8:ft=help:norl:
