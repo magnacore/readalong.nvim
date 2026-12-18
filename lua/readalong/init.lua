@@ -90,9 +90,11 @@ local function follow(row)
     win = vim.fn.bufwinid(S.buf)
     if win == -1 then return end
   end
+  -- Timings made for other text can point past the end; never chase them there.
+  row = math.min(row, vim.api.nvim_buf_line_count(S.buf) - 1)
   local top, bot = vim.fn.line("w0", win), vim.fn.line("w$", win)
   if row + 1 < top or row + 1 > bot - 1 then
-    vim.api.nvim_win_call(win, function()
+    pcall(vim.api.nvim_win_call, win, function()
       vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
       vim.cmd("normal! zz")
     end)
@@ -315,6 +317,8 @@ end
 --- Give session `s` timings as the aligner streams them: highlighting starts a
 --- few seconds into playback and keeps ahead of it, and the final file takes
 --- over when the aligner finishes.
+local cache_fresh
+
 local function stream_into(s, text)
   local t = timings.new(s.buf)
   s.timings = t
@@ -340,10 +344,23 @@ local function stream_into(s, text)
   end
 end
 
+--- Whether the generated timing file still belongs to this text and recording:
+--- the names may be the same while the contents have been replaced.
+cache_fresh = function(path, text, audio)
+  local data = timings.peek(path)
+  local text_sum = timings.file_sha256(text)
+  if not data or not text_sum or data.text_sha256 ~= text_sum then return false end
+  return not audio or data.audio_fingerprint == timings.file_fingerprint(audio)
+end
+
 --- Timings for session `s`: from the file if there is one, otherwise streamed
 --- from a new (or running) alignment. False if neither is possible.
-local function provide_timings(s, text)
-  if vim.fn.filereadable(sync_path(text)) == 1 then
+local function provide_timings(s, text, audio)
+  local path = sync_path(text)
+  if path == sync_target(text) and vim.fn.filereadable(path) == 1 and not cache_fresh(path, text, audio) then
+    os.remove(path) -- made for an earlier text or recording with the same name
+  end
+  if vim.fn.filereadable(path) == 1 then
     local t, e = load_timings(s.buf)
     if not t then return err(e) end
     s.timings = t
@@ -371,7 +388,7 @@ function M.play(audio, start_at)
   if vim.fn.executable(M.config.mpv_cmd) == 0 then return err(M.config.mpv_cmd .. " is not installed.") end
 
   local s = new_session(buf, nil, true)
-  provide_timings(s, text)
+  provide_timings(s, text, audio)
   local sock = vim.fn.tempname() .. ".mpv"
   local cmd = { M.config.mpv_cmd, "--no-video", "--no-terminal", "--force-window=no", "--input-ipc-server=" .. sock }
   vim.list_extend(cmd, M.config.mpv_args)
@@ -401,7 +418,7 @@ function M.attach(sock)
   local text = vim.api.nvim_buf_get_name(buf)
   if text == "" then return err("This buffer has no file name.") end
   local s = new_session(buf, nil, false)
-  provide_timings(s, text)
+  provide_timings(s, text, find_audio(text))
   connect(s, sock, 1000)
 end
 
@@ -435,8 +452,15 @@ end
 --- Jump the audio to the sentence (or word) under the cursor.
 function M.here()
   local buf = vim.api.nvim_get_current_buf()
-  local t = (S and S.buf == buf) and S.timings or load_timings(buf)
-  if not t then return M.play() end -- not aligned yet: play from the top while it aligns
+  local t
+  if S and S.buf == buf then
+    t = S.timings
+  else
+    local text = vim.api.nvim_buf_get_name(buf)
+    local path = sync_path(text)
+    if path ~= sync_target(text) or cache_fresh(path, text, find_audio(text)) then t = load_timings(buf) end
+  end
+  if not t then return M.play() end -- not aligned (or out of date): play from the top while it aligns
   local segs = M.config.mode == "word" and t.words or t.sentences
   local cur = vim.api.nvim_win_get_cursor(0)
   local i = timings.at_position(buf, segs, cur[1] - 1, cur[2])

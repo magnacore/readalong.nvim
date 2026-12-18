@@ -26,6 +26,29 @@ local function buffer_bytes(buf)
   return s
 end
 
+--- The decoded contents of timing file `path`, or nil.
+function M.peek(path)
+  local raw = read(path)
+  if not raw then return nil end
+  local ok, data = pcall(vim.json.decode, raw)
+  return ok and type(data) == "table" and data or nil
+end
+
+--- sha256 of a file's bytes, or nil if it can't be read (or holds NUL bytes,
+--- which sha256() refuses).
+function M.file_sha256(path)
+  local raw = read(path)
+  local ok, sum = pcall(vim.fn.sha256, raw or "")
+  return raw and ok and sum or nil
+end
+
+--- sha256 over a file's base64 text: how an audio file is fingerprinted, since
+--- sha256() refuses binary data. Matches "audio_fingerprint" in timing files.
+function M.file_fingerprint(path)
+  local raw = read(path)
+  return raw and vim.fn.sha256(vim.base64.encode(raw)) or nil
+end
+
 --- Load `path` and anchor it to `buf`. Returns a timings object, or nil, err.
 --- `stale` is true when the text no longer matches what was aligned.
 function M.load(buf, path)
@@ -39,7 +62,8 @@ function M.load(buf, path)
   local t = M.new(buf, data.duration)
   t.path = path
   t.data = data
-  t.stale = data.text_sha256 ~= vim.fn.sha256(buffer_bytes(buf))
+  local ok, sum = pcall(vim.fn.sha256, buffer_bytes(buf))
+  t.stale = not ok or data.text_sha256 ~= sum
   t.complete = true
   M.append(buf, t, "sentences", data.sentences or {})
   M.append(buf, t, "words", data.words or {})

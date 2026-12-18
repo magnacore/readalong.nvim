@@ -16,6 +16,7 @@ highlighted; the recogniser only decides when.
 from __future__ import annotations
 
 import argparse
+import base64
 import bisect
 import difflib
 import hashlib
@@ -330,7 +331,13 @@ def main() -> int:
         return {"start": round(w.t0, 3), "end": round(w.t1, 3), "range": rng(w.start, w.end)}
 
     stream = Stream(args.stream)
-    stream.send({"type": "meta", "duration": round(duration, 3), "text_sha256": hashlib.sha256(raw).hexdigest()})
+    # Both fingerprints go in the timing file, so a reader can tell when the text
+    # or the audio has been replaced since (same names, new content).
+    # The audio's is taken over its base64 text, because that is what Neovim's
+    # sha256() can hash (it refuses binary data).
+    text_sha = hashlib.sha256(raw).hexdigest()
+    audio_fp = hashlib.sha256(base64.b64encode(audio.read_bytes())).hexdigest()
+    stream.send({"type": "meta", "duration": round(duration, 3), "text_sha256": text_sha, "audio_fingerprint": audio_fp})
     sent = {"sentences": 0, "words": 0}
     last_start = {"sentences": 0.0, "words": 0.0}
     last_update = -1e9
@@ -375,7 +382,8 @@ def main() -> int:
         "generator": f"readalong-align (faster-whisper {args.model})",
         "text_file": text_path.name,
         "audio_file": audio.name,
-        "text_sha256": hashlib.sha256(raw).hexdigest(),
+        "text_sha256": text_sha,
+        "audio_fingerprint": audio_fp,
         "duration": round(duration, 3),
         "match_ratio": round(ratio, 3),
         "sentences": sentences,
