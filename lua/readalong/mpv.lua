@@ -13,6 +13,7 @@ function M.connect(path, opts, on_ready)
     buf = "",
     next_id = 0,
     pending = {},
+    observers = {},
     on_close = opts.on_close,
     closed = false,
   }, Client)
@@ -64,6 +65,8 @@ function Client:_handle(line)
     local cb = self.pending[msg.request_id]
     self.pending[msg.request_id] = nil
     if msg.error == "success" then cb(msg.data) else cb(nil, msg.error) end
+  elseif msg.event == "property-change" and self.observers[msg.id] then
+    self.observers[msg.id](msg.data)
   end
 end
 
@@ -81,6 +84,13 @@ end
 function Client:get(prop, cb) self:command({ "get_property", prop }, cb) end
 
 function Client:set(prop, value, cb) self:command({ "set_property", prop, value }, cb) end
+
+--- Call cb(value) with property `prop` now and whenever it changes.
+function Client:observe(prop, cb)
+  self.next_id = self.next_id + 1
+  self.observers[self.next_id] = cb
+  self:command({ "observe_property", self.next_id, prop })
+end
 
 function Client:close()
   if self.closed then return end

@@ -13,6 +13,20 @@ vim.api.nvim_create_autocmd("BufReadPost", {
   group = group,
   callback = function(ev) require("readalong").autoplay(ev.buf) end,
 })
+-- The progress bar in vim-airline (option: progress.airline). Only airline's
+-- section_x setting is changed, at runtime: airline's files are left alone,
+-- and the bar is empty unless the window's file is being read.
+local AIRLINE_PART = "%{airline#util#prepend(readalong#progress(),0)}"
+local function add_to_airline()
+  local cfg = require("readalong").config.progress
+  local x = vim.g.airline_section_x
+  if not (cfg and cfg.airline) or type(x) ~= "string" or x:find(AIRLINE_PART, 1, true) then return false end
+  vim.g.airline_section_x = AIRLINE_PART .. x
+  return true
+end
+vim.api.nvim_create_autocmd("User", { group = group, pattern = "AirlineAfterInit", callback = function() add_to_airline() end })
+-- Loaded after airline had already started (lazy loading): add it now.
+if vim.v.vim_did_enter == 1 and add_to_airline() then pcall(vim.cmd, "AirlineRefresh") end
 -- Don't leave mpv playing after Neovim is gone.
 vim.api.nvim_create_autocmd("VimLeavePre", {
   group = group,

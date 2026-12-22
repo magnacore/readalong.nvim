@@ -2,8 +2,9 @@
 -- the recording of a text file.
 --
 -- Timing comes from <file>.sync.json, written by bin/readalong-align. Playback
--- position comes from mpv over its IPC socket, polled a few times a second.
+-- position comes from mpv over its IPC socket, polled 20 times a second.
 local mpv = require("readalong.mpv")
+local progress = require("readalong.progress")
 local timings = require("readalong.timings")
 
 local M = {}
@@ -25,12 +26,25 @@ M.config = {
   audio_exts = { "mka", "ogg", "opus", "mp3", "m4a", "wav", "flac", "webm" },
   aligner = root .. "/bin/readalong-align",
   align_args = {}, -- e.g. { "--model", "small.en" }
+  -- The progress bar while audio plays: "━━━━━━────── 2:13/7:04".
+  progress = {
+    airline = true, -- add it to vim-airline's section_x, when airline is installed
+    cmdline = false, -- also draw it in the command-line row
+    width = 20, -- cells in the bar
+    -- Text after the bar, in mpv's property-expansion syntax, e.g.
+    -- "${playtime-remaining}". nil: your mpv's term-status-msg if it sets one,
+    -- otherwise the position and length ("2:13/7:04").
+    format = nil,
+    hold_ms = 3000, -- in the command-line row, how long a message is left before the bar returns
+    symbols = { done = "━", todo = "─", playing = "", paused = "||" },
+  },
 }
 
 local hl_ns = vim.api.nvim_create_namespace("readalong_hl")
 local SENTENCE_HL, WORD_HL = 1, 2
 
--- The one playback session: { buf, timings, client, proc, owned, timer, pos, si, wi }
+-- The one playback session: { buf, timings, client, proc, owned, timer, pos, si, wi,
+-- paused, duration, format, status, bar, cmdline }
 local S = nil
 
 -- One short line per action: several messages at once, or one wider than the
@@ -249,11 +263,19 @@ end
 -- Session
 ---------------------------------------------------------------------------
 
+local function redraw_status()
+  pcall(vim.cmd.redrawstatus, { bang = true })
+end
+
 function M.stop()
   local s = S
   if not s then return end
   clear_hl()
   S = nil
+  if s.bar then
+    redraw_status()
+    if s.cmdline then pcall(progress.cmdline_clear, s.cmdline) end
+  end
   if s.timer then
     s.timer:stop()
     s.timer:close()
@@ -261,6 +283,25 @@ function M.stop()
   if s.client then s.client:close() end
   if s.owned and s.proc then pcall(s.proc.kill, s.proc, 15) end
   pcall(vim.api.nvim_del_augroup_by_id, s.augroup)
+end
+
+--- Redraw the progress bar where it is shown, when its text has changed
+--- (about once a second while playing).
+local function refresh_progress(s)
+  local cfg = M.config.progress
+  -- Wait for mpv's text rather than flash our own first.
+  if not cfg or s.format_pending or (s.format and not s.status) then return end
+  local dur = s.duration or (s.timings and s.timings.data.duration)
+  local bar = progress.render(s.pos, dur, s.paused, cfg, nil, s.status)
+  if bar == s.bar then return end
+  s.bar = bar
+  if vim.api.nvim_get_mode().blocking then return end
+  redraw_status()
+  if cfg.cmdline then
+    s.cmdline = s.cmdline or {}
+    local line = progress.render(s.pos, dur, s.paused, cfg, progress.cmdline_width(), s.status)
+    if line then progress.cmdline_show(s.cmdline, line, cfg.hold_ms or 3000) end
+  end
 end
 
 local function poll()
@@ -273,8 +314,18 @@ local function poll()
     if type(pos) == "number" then
       s.pos = pos
       update(pos)
+      refresh_progress(s)
     end
   end)
+  -- mpv fills in the progress text; a few times a second is plenty for it.
+  if s.format and vim.uv.now() - (s.expanded_at or 0) >= 250 then
+    s.expanded_at = vim.uv.now()
+    s.client:command({ "expand-text", s.format }, function(text)
+      if S ~= s or type(text) ~= "string" then return end
+      s.status = vim.trim(text)
+      refresh_progress(s)
+    end)
+  end
 end
 
 local function new_session(buf, t, owned)
@@ -309,6 +360,20 @@ local function connect(s, sock, timeout_ms)
       return
     end
     s.client = client
+    client:observe("pause", function(v) s.paused = v == true end)
+    client:observe("duration", function(v) if type(v) == "number" then s.duration = v end end)
+    local cfg = M.config.progress
+    if cfg and cfg.format then
+      s.format = cfg.format
+    elseif cfg then
+      -- Show what mpv's own status line shows, if it has been set up.
+      s.format_pending = true
+      client:get("term-status-msg", function(v)
+        if S ~= s then return end
+        s.format_pending = false
+        if type(v) == "string" and v ~= "" then s.format = v end
+      end)
+    end
     s.timer = vim.uv.new_timer()
     s.timer:start(0, M.config.poll_ms, vim.schedule_wrap(poll))
   end)
@@ -537,9 +602,18 @@ end
 --- Playback position in seconds, or nil when nothing is playing (for statuslines).
 function M.position() return S and S.pos end
 
+--- The progress bar, for a status line: "" unless the window it is drawn for
+--- shows the file being read.
+function M.progress()
+  if not S or not S.bar then return "" end
+  local win = vim.g.statusline_winid
+  if type(win) ~= "number" or not vim.api.nvim_win_is_valid(win) then win = vim.api.nvim_get_current_win() end
+  return vim.api.nvim_win_get_buf(win) == S.buf and S.bar or ""
+end
+
 function M.status()
   if not S then return notify("not playing") end
-  local dur = S.timings and S.timings.data.duration
+  local dur = S.duration or (S.timings and S.timings.data.duration)
   local where = S.si and string.format(", sentence %d/%d", S.si, #S.timings.sentences) or ""
   notify(string.format("%s / %s%s (mode %s)", fmt_time(S.pos), fmt_time(dur), where, M.config.mode))
 end
