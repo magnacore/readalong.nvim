@@ -25,6 +25,18 @@ function M.check()
   else
     h.warn("aligner not set up; run " .. vim.fn.fnamemodify(cfg.aligner, ":h:h") .. "/scripts/setup.sh")
   end
+
+  local p = cfg.progress
+  local x = vim.g.airline_section_x
+  if not p then
+    h.info("progress bar off")
+  elseif type(x) == "string" and x:find("readalong#progress", 1, true) then
+    h.ok("progress bar in vim-airline's section_x" .. (p.cmdline and " and the command-line row" or ""))
+  elseif p.cmdline then
+    h.ok("progress bar in the command-line row")
+  else
+    h.info("progress bar: add require('readalong').progress() to your status line (:help readalong-progress)")
+  end
 end
 
 return M

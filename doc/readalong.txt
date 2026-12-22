@@ -12,10 +12,11 @@ CONTENTS                                                  *readalong-contents*
   5. Commands ................................... |readalong-commands|
   6. Options .................................... |readalong-options|
   7. Highlights ................................. |readalong-highlights|
-  8. Lua API .................................... |readalong-api|
-  9. Timing files ............................... |readalong-timing-files|
- 10. Aligning from the shell .................... |readalong-aligner|
- 11. Limits ..................................... |readalong-limits|
+  8. Progress bar ............................... |readalong-progress|
+  9. Lua API .................................... |readalong-api|
+ 10. Timing files ............................... |readalong-timing-files|
+ 11. Aligning from the shell .................... |readalong-aligner|
+ 12. Limits ..................................... |readalong-limits|
 
 ==============================================================================
 1. INTRODUCTION                           *readalong* *readalong-introduction*
@@ -148,6 +149,14 @@ Defaults: >lua
                      "webm" },
       align_args = {},
       aligner = "<plugin dir>/bin/readalong-align",
+      progress = {
+        airline = true,
+        cmdline = false,
+        width = 20,
+        format = nil,
+        hold_ms = 3000,
+        symbols = { done = "━", todo = "─", playing = "", paused = "||" },
+      },
     })
 <
 autoplay        Start playback when a file with same-named audio beside it
@@ -165,6 +174,19 @@ sync_dir        Where generated timing files are kept. The temp folder is
 audio_exts      Audio extensions looked for beside a file, in order.
 align_args      Extra aligner arguments, see |readalong-aligner|.
 aligner         The alignment command.
+progress        The progress bar, see |readalong-progress|. `false` turns it
+                off everywhere.
+  airline       Add the bar to vim-airline's section_x.
+  cmdline       Also draw the bar in the command-line row.
+  width         Cells in the bar.
+  format        Text after the bar, in mpv's property-expansion syntax.
+                nil: mpv's `term-status-msg` if set, otherwise the position
+                and length ("2:13/7:04").
+  hold_ms       In the command-line row, how long a message is left before
+                the bar is drawn over it, in milliseconds.
+  symbols       `done` and `todo` make up the bar. `playing` and `paused` go
+                in front of it, with the plugin's own text only (mpv's text
+                can say "paused" itself).
 
 ==============================================================================
 7. HIGHLIGHTS                                         *readalong-highlights*
@@ -173,7 +195,42 @@ ReadAlongSentence       The sentence being spoken. Links to |hl-Visual|.
 ReadAlongWord           The word being spoken. Links to |hl-IncSearch|.
 
 ==============================================================================
-8. LUA API                                                   *readalong-api*
+8. PROGRESS BAR                                         *readalong-progress*
+
+While a file plays, a progress bar shows how far along the audio is: >
+    ━━━━━━━━────────────── 2:13/7:04
+<
+vim-airline     The bar appears in section_x, left of the file type, with
+                nothing to set up. The plugin adds it to airline's
+                `g:airline_section_x` setting when Neovim starts; airline's
+                own files are not changed. Turn it off with
+                `progress = { airline = false }`.
+
+Other status lines
+                |readalong.progress()| returns the bar, or "". In Vimscript
+                use `readalong#progress()`: >vim
+                    set statusline+=%{readalong#progress()}
+<
+Command-line row
+                With `progress = { cmdline = true }` the bar is also drawn in
+                the row under the status line. That row is shared, so the
+                bar is drawn only in Normal mode, and a message is left alone
+                for `hold_ms` before the bar returns. Nothing is drawn with
+                'cmdheight' 0.
+
+The text after the bar follows mpv's status line: if your mpv.conf sets
+`term-status-msg`, mpv fills in the same text. A countdown such as
+`${playtime-remaining}`, the time left at the current speed, appears just as
+it does in mpv. Set `format` for other text, in mpv's property-expansion
+syntax, e.g. `format = "${time-remaining} left"`. Without either, the text is
+the position and length, with "||" in front while paused.
+
+The default characters are in most monospace fonts. With a Nerd Font you can
+use its play and pause icons: >lua
+    progress = { symbols = { playing = "\u{f04b}", paused = "\u{f04c}" } }
+<
+==============================================================================
+9. LUA API                                                   *readalong-api*
 
 require("readalong").setup({opts})                        *readalong.setup()*
     Set options, see |readalong-options|.
@@ -182,11 +239,15 @@ require("readalong").position()                        *readalong.position()*
     The playback position in seconds, or nil when nothing is playing. Handy
     in a statusline.
 
+require("readalong").progress()                        *readalong.progress()*
+    The progress bar, for a status line: "" unless the window being drawn
+    shows the file that is playing. See |readalong-progress|.
+
 The commands are also available as functions: `play()`, `pause()`, `stop()`,
 `here()`, `seek(secs)`, `speed(x)`, `align()` and `attach(socket)`.
 
 ==============================================================================
-9. TIMING FILES                                     *readalong-timing-files*
+10. TIMING FILES                                    *readalong-timing-files*
 
 The plugin reads `notes.sync.json` beside the text if there is one (written by
 another tool, or by the aligner run from the shell). Otherwise it uses the
@@ -215,7 +276,7 @@ written by other tools; without `text_sha256` the plugin can't warn when the
 text no longer matches.
 
 ==============================================================================
-10. ALIGNING FROM THE SHELL                              *readalong-aligner*
+11. ALIGNING FROM THE SHELL                              *readalong-aligner*
 
 >sh
     <plugin dir>/bin/readalong-align notes.md
@@ -234,7 +295,7 @@ Finds the audio beside the text and writes `notes.sync.json`. Options:
 --stream            Also print timings as JSON lines while working.
 
 ==============================================================================
-11. LIMITS                                                 *readalong-limits*
+12. LIMITS                                                *readalong-limits*
 
 - Word timing comes from speech recognition: within about 0.1 to 0.2
   seconds, and rougher on spelled-out paths and code.

@@ -23,7 +23,11 @@ https://github.com/magnacore/readalong.nvim and installed with vim-plug from
   autocmds (autoplay on `BufReadPost`, stop mpv on `VimLeavePre`).
 - `lua/readalong/init.lua`: config, sessions, highlighting, alignment jobs.
 - `lua/readalong/mpv.lua`: mpv JSON-IPC client. `timings.lua`: timing files and
-  extmark anchors. `health.lua`: `:checkhealth readalong`.
+  extmark anchors. `progress.lua`: the progress bar and the command-line row.
+  `health.lua`: `:checkhealth readalong`.
+- `autoload/readalong.vim`: `readalong#progress()` for Vimscript status lines.
+  The airline hook in `plugin/readalong.lua` only prepends it to
+  `g:airline_section_x` at runtime; never change airline's files.
 - `aligner/align.py` (run through `bin/readalong-align`): faster-whisper
   transcription matched against the text, with `--stream` JSON-lines output.
 - `scripts/setup.sh`: creates `.venv/` and downloads the model into `.cache/`
