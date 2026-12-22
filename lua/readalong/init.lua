@@ -2,7 +2,7 @@
 -- the recording of a text file.
 --
 -- Timing comes from <file>.sync.json, written by bin/readalong-align. Playback
--- position comes from mpv over its IPC socket, polled a few times a second.
+-- position comes from mpv over its IPC socket, polled 20 times a second.
 local mpv = require("readalong.mpv")
 local progress = require("readalong.progress")
 local timings = require("readalong.timings")

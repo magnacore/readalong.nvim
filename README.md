@@ -106,6 +106,7 @@ or for the session with `:ReadAlong autoplay`.
 | `:ReadAlong autoplay` | Toggle playing automatically when a file is opened |
 | `:ReadAlong follow` | Toggle moving the cursor when the highlight leaves the window |
 | `:ReadAlong align` | Align this file again (after editing it) |
+| `:ReadAlong reload` | Load this file's timings again |
 | `:ReadAlong attach [socket]` | Follow an mpv you started yourself (see below) |
 | `:ReadAlong status` | Show position and progress |
 

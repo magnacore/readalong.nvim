@@ -3,6 +3,26 @@
 All notable changes to readalong.nvim. Versions follow
 [semantic versioning](https://semver.org).
 
+## 0.3.0 (2026-12-22)
+
+### Added
+
+- A progress bar while audio plays. With vim-airline it appears in
+  `section_x` with nothing to set up; airline's files are left alone. Other
+  status lines can use `require("readalong").progress()` or
+  `readalong#progress()`, and `progress = { cmdline = true }` also draws it in
+  the command-line row, where it gives way to messages.
+- The text after the bar follows mpv's `term-status-msg`, so a countdown of
+  the time left at the current speed shows just as it does in mpv.
+  `progress.format` sets other text.
+- `:checkhealth readalong` says where the progress bar is shown.
+
+### Changed
+
+- `:ReadAlong status` takes the length from mpv when the timing file has none.
+- The README screenshot shows the progress bar, and the README lists
+  `:ReadAlong reload`.
+
 ## 0.2.2 (2026-12-18)
 
 ### Changed
