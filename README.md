@@ -7,9 +7,11 @@ It was made for text read aloud by a text-to-speech program, where `notes.md`
 sits next to `notes.mka`, but it works with any recording of the text.
 
 Open the file and playback starts by itself. Highlighting follows seeking,
-pausing and speed changes, and the view scrolls along in long files.
+pausing and speed changes, and the view scrolls along in long files. A
+[progress bar](#progress-bar) in the status line shows how far along the audio
+is.
 
-![A news article in Neovim, with the sentence being read shaded and the word being spoken highlighted in yellow](assets/screenshot.webp)
+![Neovim with the sentence being read shaded, the word being spoken highlighted in yellow, and a progress bar with the time left in the status line](assets/screenshot.webp)
 
 ## How it works
 
@@ -154,6 +156,14 @@ require("readalong").setup({
   audio_exts = { "mka", "ogg", "opus", "mp3", "m4a", "wav", "flac", "webm" },
   align_args = {},          -- e.g. { "--model", "small.en" }
   aligner = "<plugin dir>/bin/readalong-align", -- the alignment command
+  progress = {               -- the progress bar, see below
+    airline = true,          -- add it to vim-airline's section_x
+    cmdline = false,         -- also draw it in the command-line row
+    width = 20,              -- cells in the bar
+    format = nil,            -- text after the bar; nil: mpv's term-status-msg, or "2:13/7:04"
+    hold_ms = 3000,          -- command-line row: how long a message stays before the bar returns
+    symbols = { done = "━", todo = "─", playing = "", paused = "||" },
+  },
 })
 ```
 
@@ -162,6 +172,39 @@ The highlight groups are `ReadAlongSentence` (linked to `Visual`) and
 
 `require("readalong").position()` returns the playback position in seconds, or
 nil, for use in a statusline.
+
+## Progress bar
+
+While a file plays, a progress bar shows how far along the audio is:
+
+```
+━━━━━━━━────────────── 2:13/7:04
+```
+
+- **vim-airline:** the bar appears in `section_x`, left of the file type, with
+  nothing to set up. The plugin adds it to airline's `g:airline_section_x`
+  setting when Neovim starts; airline's own files aren't touched. Turn this
+  off with `progress = { airline = false }`.
+- **Other status lines:** `require("readalong").progress()` returns the bar
+  for the window being drawn, or `""`. For Vimscript status lines there is
+  `readalong#progress()`, for example
+  `set statusline+=%{readalong#progress()}`.
+- **Command-line row:** with `progress = { cmdline = true }` the bar is also
+  drawn in the row under the status line. That row is shared, so the bar is
+  only drawn in Normal mode, and when a message appears it is left alone for
+  `hold_ms` before the bar returns. Nothing is drawn with `cmdheight=0`.
+
+**The text after the bar** follows mpv's status line: if your `mpv.conf` sets
+`term-status-msg`, mpv fills in the same text, so a countdown like
+`${playtime-remaining}` (the time left at the current speed) appears just as
+it does in mpv. Set `format` to use other text, in mpv's
+[property expansion](https://mpv.io/manual/master/#property-expansion) syntax,
+for example `format = "${time-remaining} left"`. Without either, the text is
+the position and length (`2:13/7:04`), with `||` in front while paused.
+
+The default characters are in most monospace fonts. With a
+[Nerd Font](https://www.nerdfonts.com) you can use its play and pause icons:
+`symbols = { playing = "\u{f04b}", paused = "\u{f04c}" }`.
 
 ## Timing file format
 

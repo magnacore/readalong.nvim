@@ -66,6 +66,32 @@ Never commit test files. Keep them in a temp dir.
   a final newline (`'eol'`) or a BOM. Run the same check against
   `git archive main lua` to see that it catches the old bug.
 
+## Testing what's on screen (status line, command-line row)
+
+`--headless` has no display: messages go to stderr and often never reach the
+screen grid, so `screenstring()` misleads. For anything about what the user
+sees, run the real terminal UI under a pseudo-terminal:
+
+```sh
+TERM=xterm-256color script -qec "stty rows 40 cols 160; nvim -u INIT -i NONE FILE \
+  -c \"autocmd VimEnter * ++once lua dofile([[CHECK]])\"" /dev/null >/dev/null 2>&1
+```
+
+- Run the check **after VimEnter**. `-c` commands run during startup, where
+  messages and redraws behave differently (`:redrawstatus` wiped echoes there
+  but not after startup).
+- Write results to a file (`vim.fn.writefile`); the terminal output is noise.
+- Read rows with `vim.fn.screenstring(row, col)`: the status line is
+  `vim.o.lines - vim.o.cmdheight`, the command line `vim.o.lines`. Don't call
+  `:redraw` before reading: it changes what is being tested.
+- Keys sent with `nvim_feedkeys()` are only handled once the running code
+  returns, so not during `vim.wait()`. Chain steps with `vim.defer_fn()`.
+- Don't set `columns` in the test init: it overrides `stty cols`.
+- To test vim-airline, append the installed copy to the runtimepath
+  (`~/.local/share/nvim/plugged/vim-airline`), read only.
+- The test mpv runs with `--no-config`; pass any `mpv.conf` setting under test
+  (e.g. `--term-status-msg=...`) in `mpv_args`.
+
 ## Useful things to check in a CHECK_LUA
 
 - What is lit: extmarks in the `readalong_hl` namespace (`hl_group` is
