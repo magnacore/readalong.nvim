@@ -31,7 +31,8 @@ the transcript is matched against the file's words. The text decides what is
 highlighted and the recogniser only decides when, so misheard words (paths,
 code, numbers) still highlight the right text. The first time a file plays,
 timings stream in while it plays: highlighting starts about three seconds in
-and stays ahead of playback.
+and stays ahead of playback. A progress bar in the status line shows how far
+along the audio is, see |readalong-progress|.
 
 ==============================================================================
 2. REQUIREMENTS                                     *readalong-requirements*

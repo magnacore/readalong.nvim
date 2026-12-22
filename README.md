@@ -7,9 +7,11 @@ It was made for text read aloud by a text-to-speech program, where `notes.md`
 sits next to `notes.mka`, but it works with any recording of the text.
 
 Open the file and playback starts by itself. Highlighting follows seeking,
-pausing and speed changes, and the view scrolls along in long files.
+pausing and speed changes, and the view scrolls along in long files. A
+[progress bar](#progress-bar) in the status line shows how far along the audio
+is.
 
-![A news article in Neovim, with the sentence being read shaded and the word being spoken highlighted in yellow](assets/screenshot.webp)
+![Neovim with the sentence being read shaded, the word being spoken highlighted in yellow, and a progress bar with the time left in the status line](assets/screenshot.webp)
 
 ## How it works
 
